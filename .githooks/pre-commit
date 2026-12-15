@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root"
+
+if ! sh ./gradlew --quiet spotlessCheck; then
+    printf '%s\n' 'Pre-commit check failed. Run sh ./gradlew spotlessApply to format the project.' >&2
+    exit 1
+fi

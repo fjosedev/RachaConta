@@ -29,6 +29,7 @@
     <string name="people_search_error">Não foi possível carregar sugestões. Tente novamente.</string>
     <string name="people_retry">Tentar novamente</string>
     <string name="expenses_title">Lançar Despesas</string>
+    <string name="expenses_back_to_split">Voltar ao rateio</string>
     <string name="expenses_description">Descrição</string>
     <string name="expenses_description_hint">Ex.: jantar</string>
     <string name="expenses_amount">Valor</string>
@@ -59,10 +60,14 @@
     <string name="split_data_error">Não foi possível calcular: os dados do rateio são inconsistentes.</string>
     <string name="split_overflow_error">Não foi possível calcular: o total ultrapassa o limite permitido.</string>
     <string name="split_total">Total da conta</string>
-    <string name="split_shared_total">Total compartilhado</string>
-    <string name="split_per_person">Quanto cada pessoa paga</string>
-    <string name="split_shared_amount">Compartilhado: %1$s</string>
-    <string name="split_individual_amount">Individual: %1$s</string>
+    <string name="split_shared_total">Compartilhado (÷ %1$d)</string>
+    <string name="split_individual_total">Consumo individual</string>
+    <string name="split_per_person">Valor a pagar por pessoa</string>
+    <string name="split_shared_only">Rateio compartilhado</string>
+    <string name="split_no_charges">Sem despesas atribuídas</string>
+    <string name="split_individual_only">Consumo individual: %1$s</string>
+    <string name="split_share_breakdown">Rateio %1$s + individual %2$s</string>
+    <string name="split_add_expense">Lançar nova despesa</string>
     <string name="split_rounding">Os centavos restantes da divisão compartilhada são distribuídos em ordem alfabética.</string>
     <plurals name="expenses_count">
         <item quantity="one">%d registro</item>

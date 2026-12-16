@@ -3,6 +3,7 @@ package dev.fernandojose.rachaconta.ui.expenses
 import android.database.sqlite.SQLiteException
 import android.util.Log
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,7 +67,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun ExpensesScreen(database: PersonDatabase, onBack: () -> Unit) {
+fun ExpensesScreen(
+    database: PersonDatabase,
+    onBack: () -> Unit,
+    @StringRes backLabelRes: Int = R.string.people_back,
+) {
     BackHandler(onBack = onBack)
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -106,7 +111,7 @@ fun ExpensesScreen(database: PersonDatabase, onBack: () -> Unit) {
     }
 
     Scaffold(
-        topBar = { ExpensesHeader(onBack) },
+        topBar = { ExpensesHeader(onBack, backLabelRes) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { innerPadding ->
         Box(
@@ -393,7 +398,7 @@ private fun ExpenseItem(expense: Expense) {
 }
 
 @Composable
-private fun ExpensesHeader(onBack: () -> Unit) {
+private fun ExpensesHeader(onBack: () -> Unit, @StringRes backLabelRes: Int) {
     Column {
         Row(
             modifier =
@@ -409,7 +414,7 @@ private fun ExpensesHeader(onBack: () -> Unit) {
             IconButton(onClick = onBack) {
                 Icon(
                     painterResource(R.drawable.ic_back),
-                    contentDescription = stringResource(R.string.people_back),
+                    contentDescription = stringResource(backLabelRes),
                 )
             }
             Text(

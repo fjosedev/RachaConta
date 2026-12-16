@@ -12,11 +12,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.fernandojose.rachaconta.R
 import dev.fernandojose.rachaconta.data.InvalidSplitDataException
@@ -45,6 +47,7 @@ import dev.fernandojose.rachaconta.data.PersonDatabase
 import dev.fernandojose.rachaconta.data.SplitResult
 import dev.fernandojose.rachaconta.data.calculateSplit
 import dev.fernandojose.rachaconta.data.formatAmountInReais
+import dev.fernandojose.rachaconta.ui.theme.RachaContaMonoStyles
 import dev.fernandojose.rachaconta.ui.theme.RachaContaSpacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -62,7 +65,7 @@ private sealed interface SplitState {
 }
 
 @Composable
-fun SplitScreen(database: PersonDatabase, onBack: () -> Unit) {
+fun SplitScreen(database: PersonDatabase, onBack: () -> Unit, onAddExpense: () -> Unit) {
     BackHandler(onBack = onBack)
     var state by remember(database) { mutableStateOf<SplitState>(SplitState.Loading) }
     var reload by remember { mutableIntStateOf(0) }
@@ -105,7 +108,6 @@ fun SplitScreen(database: PersonDatabase, onBack: () -> Unit) {
                         horizontal = RachaContaSpacing.screenHorizontal,
                         vertical = RachaContaSpacing.section,
                     ),
-                verticalArrangement = Arrangement.spacedBy(RachaContaSpacing.item),
             ) {
                 when (currentState) {
                     SplitState.Loading -> item { Text(stringResource(R.string.split_loading)) }
@@ -127,24 +129,57 @@ fun SplitScreen(database: PersonDatabase, onBack: () -> Unit) {
                             }
                         }
                     is SplitState.Ready -> {
-                        item { SplitSummary(currentState.result) }
                         item {
+                            SplitSummary(currentState.result)
                             Text(
                                 stringResource(R.string.split_per_person),
                                 style = MaterialTheme.typography.titleLarge,
-                                modifier = Modifier.padding(top = RachaContaSpacing.small),
+                                modifier =
+                                    Modifier.padding(
+                                        top = RachaContaSpacing.section,
+                                        bottom = RachaContaSpacing.small,
+                                    ),
                             )
                         }
-                        items(currentState.result.shares, key = { it.participant.id }) { share ->
-                            ShareCard(share)
-                        }
-                        item {
-                            Text(
-                                stringResource(R.string.split_rounding),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        itemsIndexed(
+                            currentState.result.shares,
+                            key = { _, share -> share.participant.id },
+                        ) { index, share ->
+                            ShareCard(
+                                share = share,
+                                first = index == 0,
+                                last = index == currentState.result.shares.lastIndex,
+                                alternate = index % 2 == 1,
                             )
                         }
+                    }
+                }
+                if (
+                    currentState is SplitState.Ready ||
+                        currentState == SplitState.NoPeople ||
+                        currentState == SplitState.NoExpenses
+                ) {
+                    item {
+                        OutlinedButton(
+                            onClick = onAddExpense,
+                            modifier =
+                                Modifier.fillMaxWidth()
+                                    .padding(top = RachaContaSpacing.section)
+                                    .heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(6.dp),
+                        ) {
+                            Text(stringResource(R.string.split_add_expense))
+                        }
+                    }
+                }
+                if (currentState is SplitState.Ready) {
+                    item {
+                        Text(
+                            stringResource(R.string.split_rounding),
+                            modifier = Modifier.padding(top = RachaContaSpacing.medium),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -162,67 +197,108 @@ private fun SplitSummary(result: SplitResult) {
     ) {
         Column(
             modifier = Modifier.padding(RachaContaSpacing.cardContent),
-            verticalArrangement = Arrangement.spacedBy(RachaContaSpacing.small),
+            verticalArrangement = Arrangement.spacedBy(RachaContaSpacing.medium),
         ) {
-            Text(stringResource(R.string.split_total), style = MaterialTheme.typography.bodyMedium)
-            Text(
-                formatAmountInReais(result.totalCents),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    stringResource(R.string.split_shared_total),
+                    stringResource(R.string.split_total),
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
-                    formatAmountInReais(result.sharedCents),
-                    style = MaterialTheme.typography.bodyMedium,
+                    formatAmountInReais(result.totalCents),
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.End,
+                    style = RachaContaMonoStyles.MonoLarge,
+                    color = MaterialTheme.colorScheme.primary,
                 )
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(RachaContaSpacing.medium),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.split_shared_total, result.shares.size),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        formatAmountInReais(result.sharedCents),
+                        style = RachaContaMonoStyles.MonoMedium,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.split_individual_total),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        formatAmountInReais(result.totalCents - result.sharedCents),
+                        style = RachaContaMonoStyles.MonoMedium,
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ShareCard(share: ParticipantShare) {
+private fun ShareCard(share: ParticipantShare, first: Boolean, last: Boolean, alternate: Boolean) {
+    val corner = 8.dp
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape =
+            RoundedCornerShape(
+                topStart = if (first) corner else 0.dp,
+                topEnd = if (first) corner else 0.dp,
+                bottomStart = if (last) corner else 0.dp,
+                bottomEnd = if (last) corner else 0.dp,
+            ),
+        color =
+            if (alternate) MaterialTheme.colorScheme.surfaceContainerLow
+            else MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(RachaContaSpacing.cardContent),
+            modifier =
+                Modifier.fillMaxWidth()
+                    .heightIn(min = 64.dp)
+                    .padding(RachaContaSpacing.cardContent),
             horizontalArrangement = Arrangement.spacedBy(RachaContaSpacing.medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(RachaContaSpacing.base),
-            ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(share.participant.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    stringResource(
-                        R.string.split_shared_amount,
-                        formatAmountInReais(share.sharedCents),
-                    ),
+                    when {
+                        share.sharedCents > 0 && share.individualCents > 0 ->
+                            stringResource(
+                                R.string.split_share_breakdown,
+                                formatAmountInReais(share.sharedCents),
+                                formatAmountInReais(share.individualCents),
+                            )
+                        share.individualCents > 0 ->
+                            stringResource(
+                                R.string.split_individual_only,
+                                formatAmountInReais(share.individualCents),
+                            )
+                        share.sharedCents > 0 -> stringResource(R.string.split_shared_only)
+                        else -> stringResource(R.string.split_no_charges)
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                )
-                Text(
-                    stringResource(
-                        R.string.split_individual_amount,
-                        formatAmountInReais(share.individualCents),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Text(
                 formatAmountInReais(share.totalCents),
-                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f, fill = false),
+                textAlign = TextAlign.End,
+                style = RachaContaMonoStyles.MonoLarge,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
     }
@@ -242,11 +318,16 @@ private fun SplitHeader(onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(RachaContaSpacing.small),
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    painterResource(R.drawable.ic_back),
-                    contentDescription = stringResource(R.string.people_back),
-                )
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        painterResource(R.drawable.ic_back),
+                        contentDescription = stringResource(R.string.people_back),
+                    )
+                }
             }
             Text(stringResource(R.string.split_title), style = MaterialTheme.typography.titleLarge)
         }

@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,23 +30,44 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val database = remember { PersonDatabase.getInstance(applicationContext) }
-            var screen by rememberSaveable { mutableStateOf(Screen.MENU) }
-            RachaContaTheme {
-                when (screen) {
-                    Screen.MENU ->
-                        MainMenuScreen(
-                            onRegisterPeople = { screen = Screen.PEOPLE },
-                            onAddExpense = { screen = Screen.EXPENSES },
-                            onSplit = { screen = Screen.SPLIT },
-                        )
-                    Screen.PEOPLE ->
-                        PeopleScreen(database = database, onBack = { screen = Screen.MENU })
-                    Screen.EXPENSES ->
-                        ExpensesScreen(database = database, onBack = { screen = Screen.MENU })
-                    Screen.SPLIT ->
-                        SplitScreen(database = database, onBack = { screen = Screen.MENU })
-                }
-            }
+            RachaContaApp(database)
+        }
+    }
+}
+
+@Composable
+internal fun RachaContaApp(database: PersonDatabase) {
+    var screen by rememberSaveable { mutableStateOf(Screen.MENU) }
+    var expensesReturnScreen by rememberSaveable { mutableStateOf(Screen.MENU) }
+    RachaContaTheme {
+        when (screen) {
+            Screen.MENU ->
+                MainMenuScreen(
+                    onRegisterPeople = { screen = Screen.PEOPLE },
+                    onAddExpense = {
+                        expensesReturnScreen = Screen.MENU
+                        screen = Screen.EXPENSES
+                    },
+                    onSplit = { screen = Screen.SPLIT },
+                )
+            Screen.PEOPLE -> PeopleScreen(database = database, onBack = { screen = Screen.MENU })
+            Screen.EXPENSES ->
+                ExpensesScreen(
+                    database = database,
+                    onBack = { screen = expensesReturnScreen },
+                    backLabelRes =
+                        if (expensesReturnScreen == Screen.SPLIT) R.string.expenses_back_to_split
+                        else R.string.people_back,
+                )
+            Screen.SPLIT ->
+                SplitScreen(
+                    database = database,
+                    onBack = { screen = Screen.MENU },
+                    onAddExpense = {
+                        expensesReturnScreen = Screen.SPLIT
+                        screen = Screen.EXPENSES
+                    },
+                )
         }
     }
 }

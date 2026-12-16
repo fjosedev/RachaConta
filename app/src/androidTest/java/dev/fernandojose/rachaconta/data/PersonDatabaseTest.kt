@@ -1,11 +1,13 @@
 package dev.fernandojose.rachaconta.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +58,49 @@ class PersonDatabaseTest {
         database.registerPerson("Axx")
         assertEquals(listOf("A_B"), database.searchPeople("A_"))
         assertEquals(listOf("A%B"), database.searchPeople("A%"))
+    }
+
+    @Test
+    fun upgradeFromVersionOnePreservesPeopleAndPersistsExpenses() {
+        database.close()
+        context.openOrCreateDatabase(databaseName, Context.MODE_PRIVATE, null).use { legacy ->
+            legacy.execSQL(
+                "CREATE TABLE todasAsPessoas (id INTEGER PRIMARY KEY, nome TEXT NOT NULL, nome_normalizado TEXT NOT NULL UNIQUE)"
+            )
+            legacy.execSQL(
+                "CREATE TABLE pessoaParaRatear (pessoa_id INTEGER PRIMARY KEY REFERENCES todasAsPessoas(id))"
+            )
+            legacy.execSQL(
+                "INSERT INTO todasAsPessoas VALUES (1, 'Ana', 'ana'), (2, 'Bruno', 'bruno')"
+            )
+            legacy.execSQL("INSERT INTO pessoaParaRatear VALUES (1)")
+            legacy.version = 1
+        }
+        database = PersonDatabase(context, databaseName)
+        assertEquals(listOf("Ana"), database.listParticipants())
+        assertEquals(listOf("Bruno"), database.searchPeople("br"))
+        val sharedId = database.addExpense("Jantar", 4500, null)
+        val individualId = database.addExpense("Bebida", 1000, 1)
+        database.close()
+        database = PersonDatabase(context, databaseName)
+        assertEquals(
+            listOf(
+                Expense(individualId, "Bebida", 1000, 1, "Ana"),
+                Expense(sharedId, "Jantar", 4500, null, null),
+            ),
+            database.listExpenses(),
+        )
+        assertEquals(listOf("Ana"), database.listParticipants())
+    }
+
+    @Test
+    fun individualExpenseCannotReferenceSomeoneOutsideTheSplit() {
+        database.registerPerson("Ana")
+        val id = database.listParticipantDetails().single().id
+        database.writableDatabase.delete("pessoaParaRatear", null, null)
+        assertThrows(SQLiteException::class.java) { database.addExpense("Bebida", 1000, id) }
+        assertEquals(emptyList<Expense>(), database.listExpenses())
+        assertEquals(listOf("Ana"), database.searchPeople("an"))
     }
 
     @Test

@@ -67,6 +67,58 @@ class SplitCalculatorTest {
     }
 
     @Test
+    fun assignmentExampleCombinesSharedAndIndividualExpenses() {
+        val maria = Participant(1, "Maria da Silva")
+        val jose = Participant(2, "José Pereira")
+        val pedro = Participant(3, "Pedro Lima")
+        val result =
+            calculateSplit(
+                listOf(maria, jose, pedro),
+                listOf(expense(1, 4500), expense(2, 1500), expense(3, 1000, jose.id)),
+            )
+        assertEquals(7000L, result.totalCents)
+        assertEquals(6000L, result.sharedCents)
+        assertEquals(
+            mapOf("Maria da Silva" to 2000L, "José Pereira" to 3000L, "Pedro Lima" to 2000L),
+            result.shares.associate { it.participant.name to it.totalCents },
+        )
+    }
+
+    @Test
+    fun twoRemainingCentsGoToFirstTwoParticipantsAlphabetically() {
+        val result = calculateSplit(listOf(bruno, andre, ana), listOf(expense(1, 1001)))
+        assertEquals(listOf(ana, andre, bruno), result.shares.map { it.participant })
+        assertEquals(listOf(334L, 334L, 333L), result.shares.map { it.sharedCents })
+        assertEquals(result.totalCents, result.shares.sumOf { it.totalCents })
+    }
+
+    @Test
+    fun individualOnlyExpensesAreChargedExclusivelyToTheirOwners() {
+        val result =
+            calculateSplit(
+                listOf(bruno, andre, ana),
+                listOf(expense(1, 300, ana.id), expense(2, 700, bruno.id), expense(3, 150, ana.id)),
+            )
+        assertEquals(0L, result.sharedCents)
+        assertEquals(1150L, result.totalCents)
+        assertEquals(listOf(450L, 0L, 700L), result.shares.map { it.totalCents })
+    }
+
+    @Test
+    fun maximumTotalCanBeDistributedWithoutOverflow() {
+        val shared = Long.MAX_VALUE - 100
+        val result =
+            calculateSplit(
+                listOf(bruno, ana),
+                listOf(expense(1, shared), expense(2, 100, ana.id)),
+            )
+        assertEquals(Long.MAX_VALUE, result.totalCents)
+        assertEquals(shared / 2 + 101, result.shares[0].totalCents)
+        assertEquals(shared / 2, result.shares[1].totalCents)
+        assertEquals(Long.MAX_VALUE, result.shares.sumOf { it.totalCents })
+    }
+
+    @Test
     fun invalidDataAndOverflowAreRejected() {
         assertThrows(InvalidSplitDataException::class.java) {
             calculateSplit(emptyList(), emptyList())

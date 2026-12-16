@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.fernandojose.rachaconta.R
@@ -17,6 +18,7 @@ import java.util.UUID
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -78,6 +80,86 @@ class ExpensesScreenTest {
             composeRule.onAllNodesWithText("Jantar").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Jantar").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun invalidAmountsAreRejectedAndCorrectedValueCanBeSaved() {
+        composeRule.setContent { RachaContaTheme { ExpensesScreen(database, onBack = {}) } }
+        composeRule.waitUntil(10_000) {
+            composeRule
+                .onAllNodesWithText(context.getString(R.string.expenses_no_people))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_description))
+            .performTextInput("Jantar")
+        composeRule.onNodeWithText(context.getString(R.string.expenses_shared)).performClick()
+        for (invalid in listOf("0", "1,234", "92233720368547758,08")) {
+            composeRule
+                .onNodeWithText(context.getString(R.string.expenses_amount))
+                .performTextReplacement(invalid)
+            composeRule
+                .onNodeWithText(context.getString(R.string.expenses_add))
+                .performScrollTo()
+                .performClick()
+            composeRule
+                .onNodeWithText(context.getString(R.string.expenses_invalid_amount))
+                .assertIsDisplayed()
+            assertTrue(database.listExpenses().isEmpty())
+        }
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_amount))
+            .performTextReplacement("0,01")
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_add))
+            .performScrollTo()
+            .performClick()
+        composeRule.waitUntil(10_000) { database.listExpenses().size == 1 }
+        assertEquals(1L, database.listExpenses().single().amountCents)
+    }
+
+    @Test
+    fun failedSaveShowsErrorAndCanBeRetried() {
+        database.writableDatabase.execSQL(
+            """CREATE TRIGGER reject_expense BEFORE INSERT ON despesas
+               BEGIN SELECT RAISE(ABORT, 'rejected'); END"""
+        )
+        composeRule.setContent { RachaContaTheme { ExpensesScreen(database, onBack = {}) } }
+        composeRule.waitUntil(10_000) {
+            composeRule
+                .onAllNodesWithText(context.getString(R.string.expenses_no_people))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_description))
+            .performTextInput("Jantar")
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_amount))
+            .performTextInput("10,00")
+        composeRule.onNodeWithText(context.getString(R.string.expenses_shared)).performClick()
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_add))
+            .performScrollTo()
+            .performClick()
+        composeRule.waitUntil(10_000) {
+            composeRule
+                .onAllNodesWithText(context.getString(R.string.expenses_save_error))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_save_error))
+            .assertIsDisplayed()
+        assertTrue(database.listExpenses().isEmpty())
+        database.writableDatabase.execSQL("DROP TRIGGER reject_expense")
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_add))
+            .performScrollTo()
+            .performClick()
+        composeRule.waitUntil(10_000) { database.listExpenses().size == 1 }
+        assertEquals(1000L, database.listExpenses().single().amountCents)
     }
 
     @Test

@@ -17,7 +17,8 @@
     <string name="people_back">Voltar ao menu principal</string>
     <string name="people_name_label">Nome:</string>
     <string name="people_name_hint">Digite o nome da pessoa</string>
-    <string name="people_suggestions_hint">Digite para buscar pessoas cadastradas.</string>
+    <string name="people_suggestions_hint">Sugestões recuperadas de todasAsPessoas ao digitar.</string>
+    <string name="people_suggestions_heading">Sugestões (todasAsPessoas)</string>
     <string name="people_register">Cadastrar</string>
     <string name="people_participants">Pessoas no rateio</string>
     <string name="people_empty">Nenhuma pessoa cadastrada no rateio.</string>

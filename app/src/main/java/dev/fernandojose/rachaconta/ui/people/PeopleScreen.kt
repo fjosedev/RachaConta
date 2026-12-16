@@ -1,7 +1,6 @@
 package dev.fernandojose.rachaconta.ui.people
 
 import android.database.sqlite.SQLiteException
-import android.graphics.drawable.ColorDrawable
 import android.util.Log
 import android.widget.AutoCompleteTextView
 import androidx.activity.compose.BackHandler
@@ -21,7 +20,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -58,6 +60,7 @@ import dev.fernandojose.rachaconta.data.PersonDatabase
 import dev.fernandojose.rachaconta.data.RegistrationResult
 import dev.fernandojose.rachaconta.ui.theme.RachaContaSpacing
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -67,6 +70,9 @@ fun PeopleScreen(database: PersonDatabase, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var name by rememberSaveable { mutableStateOf("") }
+    var selectedSuggestion by rememberSaveable { mutableStateOf<String?>(null) }
+    var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var searchError by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var participants by remember { mutableStateOf<List<String>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -76,7 +82,6 @@ fun PeopleScreen(database: PersonDatabase, onBack: () -> Unit) {
     val requiredMessage = stringResource(R.string.people_name_required)
     val duplicateMessage = stringResource(R.string.people_duplicate)
     val saveErrorMessage = stringResource(R.string.people_save_error)
-    val searchErrorMessage = stringResource(R.string.people_search_error)
     val successMessage = stringResource(R.string.people_registered)
 
     LaunchedEffect(database, reload) {
@@ -89,6 +94,20 @@ fun PeopleScreen(database: PersonDatabase, onBack: () -> Unit) {
             loadError = true
         } finally {
             loading = false
+        }
+    }
+
+    LaunchedEffect(database, name, selectedSuggestion) {
+        suggestions = emptyList()
+        searchError = false
+        if (name.isNotBlank() && selectedSuggestion != name) {
+            delay(150)
+            try {
+                suggestions = withContext(Dispatchers.IO) { database.searchPeople(name) }
+            } catch (error: SQLiteException) {
+                Log.e(TAG, "Erro ao pesquisar sugestões de pessoas", error)
+                searchError = true
+            }
         }
     }
 
@@ -127,19 +146,42 @@ fun PeopleScreen(database: PersonDatabase, onBack: () -> Unit) {
                             )
                             PersonNameField(
                                 value = name,
-                                database = database,
                                 enabled = !saving,
                                 onValueChange = {
-                                    name = it
-                                    formError = null
+                                    if (name != it) {
+                                        name = it
+                                        selectedSuggestion = null
+                                        suggestions = emptyList()
+                                        searchError = false
+                                        formError = null
+                                    }
                                 },
-                                onSearchError = { formError = searchErrorMessage },
                             )
                             Text(
                                 text = stringResource(R.string.people_suggestions_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            if (suggestions.isNotEmpty()) {
+                                PersonSuggestions(
+                                    suggestions = suggestions,
+                                    enabled = !saving,
+                                    onSelect = {
+                                        selectedSuggestion = it
+                                        name = it
+                                        suggestions = emptyList()
+                                        searchError = false
+                                        formError = null
+                                    },
+                                )
+                            }
+                            if (searchError) {
+                                Text(
+                                    text = stringResource(R.string.people_search_error),
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
                             formError?.let {
                                 Text(
                                     text = it,
@@ -299,19 +341,84 @@ private fun PeopleHeader(onBack: () -> Unit) {
 }
 
 @Composable
+private fun PersonSuggestions(
+    suggestions: List<String>,
+    enabled: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(6.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Text(
+                    stringResource(R.string.people_suggestions_heading),
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .padding(
+                                horizontal = RachaContaSpacing.medium,
+                                vertical = RachaContaSpacing.small,
+                            ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(
+                modifier = Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState())
+            ) {
+                suggestions.forEachIndexed { index, suggestion ->
+                    Surface(
+                        onClick = { onSelect(suggestion) },
+                        enabled = enabled,
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    ) {
+                        Row(
+                            modifier =
+                                Modifier.fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .padding(
+                                        horizontal = RachaContaSpacing.medium,
+                                        vertical = RachaContaSpacing.small,
+                                    ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(RachaContaSpacing.small),
+                        ) {
+                            Text(
+                                suggestion,
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Icon(
+                                painterResource(R.drawable.ic_back),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp).rotate(45f),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                    if (index < suggestions.lastIndex) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun PersonNameField(
     value: String,
-    database: PersonDatabase,
     enabled: Boolean,
     onValueChange: (String) -> Unit,
-    onSearchError: () -> Unit,
 ) {
     val context = LocalContext.current
     val currentOnValueChange by rememberUpdatedState(onValueChange)
-    val currentOnSearchError by rememberUpdatedState(onSearchError)
     val textColor = MaterialTheme.colorScheme.onSurface.toArgb()
     val hintColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
-    val backgroundColor = MaterialTheme.colorScheme.surfaceContainerLowest.toArgb()
     val hint = stringResource(R.string.people_name_hint)
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -333,12 +440,6 @@ private fun PersonNameField(
                     setTextColor(textColor)
                     setHintTextColor(hintColor)
                     this.hint = hint
-                    setDropDownBackgroundDrawable(ColorDrawable(backgroundColor))
-                    setAdapter(
-                        PersonSuggestionsAdapter(context, database, textColor) {
-                            currentOnSearchError()
-                        }
-                    )
                     setText(value, false)
                     doAfterTextChanged { currentOnValueChange(it?.toString().orEmpty()) }
                 }
@@ -348,7 +449,6 @@ private fun PersonNameField(
                 if (field.text.toString() != value) {
                     field.setText(value, false)
                     field.setSelection(value.length)
-                    if (value.isEmpty()) field.dismissDropDown()
                 }
             },
         )

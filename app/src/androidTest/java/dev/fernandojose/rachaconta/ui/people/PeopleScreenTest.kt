@@ -6,21 +6,20 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.test.espresso.Espresso.onData
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.typeText
-import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
+import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.withHint
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.fernandojose.rachaconta.R
 import dev.fernandojose.rachaconta.data.PersonDatabase
 import dev.fernandojose.rachaconta.ui.theme.RachaContaTheme
 import java.util.UUID
-import org.hamcrest.Matchers.equalTo
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -68,15 +67,74 @@ class PeopleScreenTest {
     }
 
     @Test
+    fun suggestionsFollowTheLatestTextAndDisappearWhenThereAreNoMatches() {
+        database.registerPerson("Mariana Costa")
+        database.writableDatabase.delete("pessoaParaRatear", null, null)
+        onView(withHint(R.string.people_name_hint)).perform(typeText("Mar"), closeSoftKeyboard())
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Maria da Silva").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("Mariana Costa").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Maria da Silva").assertIsDisplayed()
+        composeRule.onNodeWithText("Mariana Costa").assertIsDisplayed()
+
+        onView(withHint(R.string.people_name_hint))
+            .perform(replaceText("Marian"), closeSoftKeyboard())
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Maria da Silva").fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodesWithText("Mariana Costa").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Maria da Silva").assertDoesNotExist()
+        onView(withHint(R.string.people_name_hint)).perform(replaceText("zzz"), closeSoftKeyboard())
+        composeRule.waitUntil(10_000) {
+            composeRule
+                .onAllNodesWithText(context.getString(R.string.people_suggestions_heading))
+                .fetchSemanticsNodes()
+                .isEmpty()
+        }
+        composeRule.onNodeWithText("Mariana Costa").assertDoesNotExist()
+    }
+
+    @Test
+    fun searchFailureIsReported() {
+        composeRule.waitUntil(10_000) {
+            composeRule
+                .onAllNodesWithText(context.getString(R.string.people_empty))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        database.writableDatabase.execSQL("DROP TABLE todasAsPessoas")
+        onView(withHint(R.string.people_name_hint)).perform(typeText("Mar"), closeSoftKeyboard())
+        composeRule.waitUntil(10_000) {
+            composeRule
+                .onAllNodesWithText(context.getString(R.string.people_search_error))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule
+            .onNodeWithText(context.getString(R.string.people_search_error))
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun userCanSelectSuggestionAndRegisterWithoutDuplicates() {
         composeRule.onNodeWithText(context.getString(R.string.people_register)).performClick()
         composeRule
             .onNodeWithText(context.getString(R.string.people_name_required))
             .assertIsDisplayed()
 
-        onView(withHint(R.string.people_name_hint)).perform(typeText("Mar"))
-        onData(equalTo("Maria da Silva")).inRoot(isPlatformPopup()).perform(click())
-        onView(withHint(R.string.people_name_hint)).perform(closeSoftKeyboard())
+        onView(withHint(R.string.people_name_hint)).perform(typeText("Mar"), closeSoftKeyboard())
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("Maria da Silva").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule
+            .onNodeWithText(context.getString(R.string.people_suggestions_heading))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Maria da Silva").performScrollTo().performClick()
+        onView(withHint(R.string.people_name_hint)).check(matches(withText("Maria da Silva")))
+        composeRule
+            .onNodeWithText(context.getString(R.string.people_suggestions_heading))
+            .assertDoesNotExist()
         composeRule.onNodeWithText(context.getString(R.string.people_register)).performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
             database.listParticipants() == listOf("Maria da Silva")

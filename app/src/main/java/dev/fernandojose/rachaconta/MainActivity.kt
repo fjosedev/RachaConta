@@ -4,13 +4,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import dev.fernandojose.rachaconta.data.PersonDatabase
+import dev.fernandojose.rachaconta.ui.main.MainMenuScreen
+import dev.fernandojose.rachaconta.ui.people.PeopleScreen
 import dev.fernandojose.rachaconta.ui.theme.RachaContaTheme
 
 class MainActivity : ComponentActivity() {
@@ -18,30 +19,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            val database = remember { PersonDatabase.getInstance(applicationContext) }
+            var showPeople by rememberSaveable { mutableStateOf(false) }
             RachaContaTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding),
-                    )
+                if (showPeople) {
+                    PeopleScreen(database = database, onBack = { showPeople = false })
+                } else {
+                    MainMenuScreen(onRegisterPeople = { showPeople = true })
                 }
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier,
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    RachaContaTheme {
-        Greeting("Android")
     }
 }

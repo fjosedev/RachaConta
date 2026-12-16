@@ -1,19 +1,37 @@
 package dev.fernandojose.rachaconta.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import dev.fernandojose.rachaconta.R
 
 // Arquivos em res/font/ (tudo em minúsculas e com underline)
+@OptIn(ExperimentalTextApi::class)
 val OutfitFontFamily =
     FontFamily(
-        Font(R.font.outfit, FontWeight.Medium),
-        Font(R.font.outfit, FontWeight.SemiBold),
-        Font(R.font.outfit, FontWeight.Bold),
+        Font(
+            R.font.outfit,
+            FontWeight.Medium,
+            variationSettings =
+                FontVariation.Settings(FontVariation.weight(FontWeight.Medium.weight)),
+        ),
+        Font(
+            R.font.outfit,
+            FontWeight.SemiBold,
+            variationSettings =
+                FontVariation.Settings(FontVariation.weight(FontWeight.SemiBold.weight)),
+        ),
+        Font(
+            R.font.outfit,
+            FontWeight.Bold,
+            variationSettings =
+                FontVariation.Settings(FontVariation.weight(FontWeight.Bold.weight)),
+        ),
     )
 
 val GeistFontFamily =

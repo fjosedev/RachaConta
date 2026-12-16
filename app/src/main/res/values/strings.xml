@@ -1,3 +1,37 @@
 <resources>
     <string name="app_name">RachaConta</string>
+    <string name="main_menu_current_table">Mesa atual</string>
+    <string name="main_menu_total">Total acumulado da refeição</string>
+    <string name="main_menu_no_data">Dados indisponíveis</string>
+    <string name="main_menu_amount_unavailable">R$ —</string>
+    <string name="main_menu_people_unavailable">— pessoas</string>
+    <string name="main_menu_expenses_unavailable">— despesas</string>
+    <string name="main_menu_title">O que deseja fazer?</string>
+    <string name="main_menu_people">Cadastro de Pessoas</string>
+    <string name="main_menu_people_description">Adicione quem participa do rateio</string>
+    <string name="main_menu_expenses">Lançar Despesas</string>
+    <string name="main_menu_expenses_description">Registre gastos comuns ou individuais</string>
+    <string name="main_menu_split">Ratear Conta</string>
+    <string name="main_menu_split_description">Veja quanto cada pessoa deve pagar</string>
+    <string name="main_menu_coming_soon">Outras funcionalidades em desenvolvimento</string>
+    <string name="main_menu_feature_unavailable">Esta funcionalidade está em desenvolvimento.</string>
+    <string name="people_title">Cadastro de Pessoas</string>
+    <string name="people_back">Voltar ao menu principal</string>
+    <string name="people_name_label">Nome:</string>
+    <string name="people_name_hint">Digite o nome da pessoa</string>
+    <string name="people_suggestions_hint">Digite para buscar pessoas cadastradas.</string>
+    <string name="people_register">Cadastrar</string>
+    <string name="people_participants">Pessoas no rateio</string>
+    <string name="people_empty">Nenhuma pessoa cadastrada no rateio.</string>
+    <string name="people_name_required">Informe o nome da pessoa.</string>
+    <string name="people_duplicate">Esta pessoa já participa do rateio.</string>
+    <string name="people_registered">Pessoa cadastrada no rateio.</string>
+    <string name="people_save_error">Não foi possível cadastrar. Tente novamente.</string>
+    <string name="people_load_error">Não foi possível carregar as pessoas. Tente novamente.</string>
+    <string name="people_search_error">Não foi possível carregar sugestões. Tente novamente.</string>
+    <string name="people_retry">Tentar novamente</string>
+    <plurals name="people_count">
+        <item quantity="one">%d cadastrada</item>
+        <item quantity="other">%d cadastradas</item>
+    </plurals>
 </resources>

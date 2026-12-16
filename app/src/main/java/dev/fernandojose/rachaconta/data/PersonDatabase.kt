@@ -9,7 +9,7 @@ import java.text.Normalizer
 import java.util.Locale
 
 class PersonDatabase(context: Context, databaseName: String = DATABASE_NAME) :
-    SQLiteOpenHelper(context.applicationContext, databaseName, null, 1) {
+    SQLiteOpenHelper(context.applicationContext, databaseName, null, DATABASE_VERSION) {
 
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
@@ -29,10 +29,28 @@ class PersonDatabase(context: Context, databaseName: String = DATABASE_NAME) :
                 pessoa_id INTEGER PRIMARY KEY REFERENCES todasAsPessoas(id)
             )"""
         )
+        createExpensesTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        throw SQLiteException("Migração do banco não implementada: $oldVersion para $newVersion")
+        if (oldVersion == 1 && newVersion == 2) {
+            createExpensesTable(db)
+        } else {
+            throw SQLiteException(
+                "Migração do banco não implementada: $oldVersion para $newVersion"
+            )
+        }
+    }
+
+    private fun createExpensesTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE despesas (
+                id INTEGER PRIMARY KEY,
+                descricao TEXT NOT NULL CHECK(length(trim(descricao)) > 0),
+                valor_centavos INTEGER NOT NULL CHECK(valor_centavos > 0),
+                pessoa_id INTEGER REFERENCES pessoaParaRatear(pessoa_id)
+            )"""
+        )
     }
 
     fun registerPerson(rawName: String): RegistrationResult {
@@ -99,10 +117,12 @@ class PersonDatabase(context: Context, databaseName: String = DATABASE_NAME) :
             }
     }
 
-    fun listParticipants(): List<String> =
+    fun listParticipants(): List<String> = listParticipantDetails().map { it.name }
+
+    fun listParticipantDetails(): List<Participant> =
         readableDatabase
             .rawQuery(
-                """SELECT todasAsPessoas.nome
+                """SELECT todasAsPessoas.id, todasAsPessoas.nome
            FROM pessoaParaRatear
            INNER JOIN todasAsPessoas ON todasAsPessoas.id = pessoaParaRatear.pessoa_id
            ORDER BY todasAsPessoas.nome_normalizado ASC""",
@@ -110,15 +130,69 @@ class PersonDatabase(context: Context, databaseName: String = DATABASE_NAME) :
             )
             .use { cursor ->
                 buildList {
-                    while (cursor.moveToNext()) add(cursor.getString(0))
+                    while (cursor.moveToNext()) add(
+                        Participant(cursor.getLong(0), cursor.getString(1))
+                    )
                 }
             }
+
+    fun addExpense(description: String, amountCents: Long, participantId: Long?): Long {
+        val cleanDescription = description.trim()
+        require(cleanDescription.isNotEmpty()) { "A descrição não pode estar vazia" }
+        require(amountCents > 0) { "O valor deve ser positivo" }
+        val values =
+            ContentValues().apply {
+                put("descricao", cleanDescription)
+                put("valor_centavos", amountCents)
+                if (participantId == null) putNull("pessoa_id") else put("pessoa_id", participantId)
+            }
+        return writableDatabase.insertOrThrow("despesas", null, values)
+    }
+
+    fun listExpenses(): List<Expense> =
+        readableDatabase
+            .rawQuery(
+                """SELECT d.id, d.descricao, d.valor_centavos, d.pessoa_id, p.nome
+               FROM despesas d
+               LEFT JOIN todasAsPessoas p ON p.id = d.pessoa_id
+               ORDER BY d.id DESC""",
+                null,
+            )
+            .use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) {
+                        add(
+                            Expense(
+                                id = cursor.getLong(0),
+                                description = cursor.getString(1),
+                                amountCents = cursor.getLong(2),
+                                participantId = if (cursor.isNull(3)) null else cursor.getLong(3),
+                                participantName =
+                                    if (cursor.isNull(4)) null else cursor.getString(4),
+                            )
+                        )
+                    }
+                }
+            }
+
+    fun loadSplitData(): Pair<List<Participant>, List<Expense>> {
+        val db = readableDatabase
+        db.beginTransactionNonExclusive()
+        try {
+            val result = listParticipantDetails() to listExpenses()
+            db.setTransactionSuccessful()
+            return result
+        } finally {
+            db.endTransaction()
+        }
+    }
 
     private fun normalizedName(name: String): String =
         Normalizer.normalize(name, Normalizer.Form.NFC).lowercase(Locale.ROOT)
 
     companion object {
         private const val DATABASE_NAME = "rachaconta.db"
+        private const val DATABASE_VERSION = 2
 
         @Volatile private var instance: PersonDatabase? = null
 
@@ -129,6 +203,16 @@ class PersonDatabase(context: Context, databaseName: String = DATABASE_NAME) :
                 }
     }
 }
+
+data class Participant(val id: Long, val name: String)
+
+data class Expense(
+    val id: Long,
+    val description: String,
+    val amountCents: Long,
+    val participantId: Long?,
+    val participantName: String?,
+)
 
 enum class RegistrationResult {
     ADDED,

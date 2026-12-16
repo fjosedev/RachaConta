@@ -10,9 +10,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import dev.fernandojose.rachaconta.data.PersonDatabase
+import dev.fernandojose.rachaconta.ui.expenses.ExpensesScreen
 import dev.fernandojose.rachaconta.ui.main.MainMenuScreen
 import dev.fernandojose.rachaconta.ui.people.PeopleScreen
+import dev.fernandojose.rachaconta.ui.split.SplitScreen
 import dev.fernandojose.rachaconta.ui.theme.RachaContaTheme
+
+private enum class Screen {
+    MENU,
+    PEOPLE,
+    EXPENSES,
+    SPLIT,
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -20,12 +29,21 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val database = remember { PersonDatabase.getInstance(applicationContext) }
-            var showPeople by rememberSaveable { mutableStateOf(false) }
+            var screen by rememberSaveable { mutableStateOf(Screen.MENU) }
             RachaContaTheme {
-                if (showPeople) {
-                    PeopleScreen(database = database, onBack = { showPeople = false })
-                } else {
-                    MainMenuScreen(onRegisterPeople = { showPeople = true })
+                when (screen) {
+                    Screen.MENU ->
+                        MainMenuScreen(
+                            onRegisterPeople = { screen = Screen.PEOPLE },
+                            onAddExpense = { screen = Screen.EXPENSES },
+                            onSplit = { screen = Screen.SPLIT },
+                        )
+                    Screen.PEOPLE ->
+                        PeopleScreen(database = database, onBack = { screen = Screen.MENU })
+                    Screen.EXPENSES ->
+                        ExpensesScreen(database = database, onBack = { screen = Screen.MENU })
+                    Screen.SPLIT ->
+                        SplitScreen(database = database, onBack = { screen = Screen.MENU })
                 }
             }
         }

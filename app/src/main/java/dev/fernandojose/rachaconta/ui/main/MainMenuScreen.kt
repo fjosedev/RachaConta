@@ -20,13 +20,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,22 +33,10 @@ import androidx.compose.ui.unit.dp
 import dev.fernandojose.rachaconta.R
 import dev.fernandojose.rachaconta.ui.theme.RachaContaSpacing
 import dev.fernandojose.rachaconta.ui.theme.RachaContaTheme
-import kotlinx.coroutines.launch
 
 @Composable
-fun MainMenuScreen(onRegisterPeople: () -> Unit) {
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val unavailableMessage = stringResource(R.string.main_menu_feature_unavailable)
-    val onUnavailable = {
-        scope.launch { snackbarHostState.showSnackbar(unavailableMessage) }
-        Unit
-    }
-
-    Scaffold(
-        topBar = { MainMenuHeader() },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { innerPadding ->
+fun MainMenuScreen(onRegisterPeople: () -> Unit, onAddExpense: () -> Unit, onSplit: () -> Unit) {
+    Scaffold(topBar = { MainMenuHeader() }) { innerPadding ->
         Box(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
             contentAlignment = Alignment.TopCenter,
@@ -89,7 +73,7 @@ fun MainMenuScreen(onRegisterPeople: () -> Unit) {
                         icon = R.drawable.ic_menu_expenses,
                         iconBackground = MaterialTheme.colorScheme.surfaceContainerHigh,
                         iconTint = MaterialTheme.colorScheme.secondary,
-                        onClick = onUnavailable,
+                        onClick = onAddExpense,
                     )
                     MenuOption(
                         title = stringResource(R.string.main_menu_split),
@@ -98,12 +82,7 @@ fun MainMenuScreen(onRegisterPeople: () -> Unit) {
                         iconBackground = MaterialTheme.colorScheme.primaryContainer,
                         iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
                         highlighted = true,
-                        onClick = onUnavailable,
-                    )
-                    Text(
-                        text = stringResource(R.string.main_menu_coming_soon),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        onClick = onSplit,
                     )
                 }
             }
@@ -278,11 +257,13 @@ private fun MenuOption(
 @Preview(showBackground = true, widthDp = 390, heightDp = 884)
 @Composable
 private fun MainMenuPreview() {
-    RachaContaTheme { MainMenuScreen(onRegisterPeople = {}) }
+    RachaContaTheme { MainMenuScreen(onRegisterPeople = {}, onAddExpense = {}, onSplit = {}) }
 }
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 884)
 @Composable
 private fun MainMenuDarkPreview() {
-    RachaContaTheme(darkTheme = true) { MainMenuScreen(onRegisterPeople = {}) }
+    RachaContaTheme(darkTheme = true) {
+        MainMenuScreen(onRegisterPeople = {}, onAddExpense = {}, onSplit = {})
+    }
 }

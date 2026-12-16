@@ -96,4 +96,81 @@ class PersonDatabaseUnitTest {
         assertEquals(listOf("Pedro"), database.searchPeople("Pe"))
         assertEquals(listOf("Pedro"), database.listParticipants())
     }
+
+    @Test
+    fun expensesPersistWithoutSnapshottingSharedParticipants() {
+        val sharedId = database.addExpense(" Jantar ", 4500, null)
+        database.registerPerson("Ana")
+        val ana = database.listParticipantDetails().single()
+        val individualId = database.addExpense("Bebida", 1025, ana.id)
+        database.registerPerson("Bruno")
+        database.close()
+        database = PersonDatabase(context, databaseName)
+
+        assertEquals(
+            listOf(
+                Expense(individualId, "Bebida", 1025, ana.id, "Ana"),
+                Expense(sharedId, "Jantar", 4500, null, null),
+            ),
+            database.listExpenses(),
+        )
+        assertEquals(listOf("Ana", "Bruno"), database.listParticipants())
+    }
+
+    @Test
+    fun expensesRejectInvalidInputsAndNonparticipants() {
+        assertThrows(IllegalArgumentException::class.java) {
+            database.addExpense("  \t", 100, null)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            database.addExpense("Jantar", 0, null)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            database.addExpense("Jantar", -1, null)
+        }
+        database.registerPerson("Ana")
+        val id = database.listParticipantDetails().single().id
+        database.writableDatabase.delete("pessoaParaRatear", null, null)
+        assertThrows(SQLiteException::class.java) { database.addExpense("Jantar", 100, id) }
+        assertEquals(emptyList<Expense>(), database.listExpenses())
+    }
+
+    @Test
+    fun versionOneDatabaseIsMigratedWithoutLosingPeople() {
+        database.close()
+        context.openOrCreateDatabase(databaseName, Context.MODE_PRIVATE, null).use { legacy ->
+            legacy.execSQL(
+                "CREATE TABLE todasAsPessoas (id INTEGER PRIMARY KEY, nome TEXT NOT NULL, nome_normalizado TEXT NOT NULL UNIQUE)"
+            )
+            legacy.execSQL(
+                "CREATE TABLE pessoaParaRatear (pessoa_id INTEGER PRIMARY KEY REFERENCES todasAsPessoas(id))"
+            )
+            legacy.execSQL(
+                "INSERT INTO todasAsPessoas VALUES (1, 'Ana', 'ana'), (2, 'Bruno', 'bruno')"
+            )
+            legacy.execSQL("INSERT INTO pessoaParaRatear VALUES (1)")
+            legacy.version = 1
+        }
+        database = PersonDatabase(context, databaseName)
+        assertEquals(listOf("Ana"), database.listParticipants())
+        assertEquals(listOf("Bruno"), database.searchPeople("br"))
+        assertEquals(emptyList<Expense>(), database.listExpenses())
+        database.addExpense("Café", 1250, 1)
+        database.close()
+        database = PersonDatabase(context, databaseName)
+        assertEquals("Ana", database.listExpenses().single().participantName)
+        assertEquals(listOf("Ana"), database.listParticipants())
+    }
+
+    @Test
+    fun moneyParsingUsesExactCentsAndRejectsOverflowAndInvalidAmounts() {
+        assertEquals(1000L, parseAmountInCents("10,00"))
+        assertEquals(1050L, parseAmountInCents("10.5"))
+        assertEquals(1L, parseAmountInCents("0,01"))
+        assertEquals(Long.MAX_VALUE, parseAmountInCents("92233720368547758,07"))
+        listOf("", "0", "-1", "1,234", "1.000,00", "1,", "92233720368547758,08").forEach {
+            assertEquals(null, parseAmountInCents(it))
+        }
+        assertEquals("R$\u00a01.234,56", formatAmountInReais(123456))
+    }
 }

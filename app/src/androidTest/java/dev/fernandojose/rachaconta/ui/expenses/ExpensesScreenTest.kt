@@ -1,0 +1,120 @@
+package dev.fernandojose.rachaconta.ui.expenses
+
+import android.content.Context
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.fernandojose.rachaconta.R
+import dev.fernandojose.rachaconta.data.PersonDatabase
+import dev.fernandojose.rachaconta.ui.theme.RachaContaTheme
+import java.util.UUID
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ExpensesScreenTest {
+    @get:Rule val composeRule = createComposeRule()
+    private lateinit var context: Context
+    private lateinit var databaseName: String
+    private lateinit var database: PersonDatabase
+
+    @Before
+    fun setUp() {
+        context = InstrumentationRegistry.getInstrumentation().targetContext
+        databaseName = "expenses-ui-${UUID.randomUUID()}.db"
+        database = PersonDatabase(context, databaseName)
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+        context.deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun sharedExpenseCanBeAddedWithoutParticipants() {
+        composeRule.setContent { RachaContaTheme { ExpensesScreen(database, onBack = {}) } }
+        composeRule.waitUntil(10_000) {
+            composeRule
+                .onAllNodesWithText(context.getString(R.string.expenses_no_people))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_add))
+            .performScrollTo()
+            .performClick()
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_description_required))
+            .assertIsDisplayed()
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_description))
+            .performTextInput("Jantar")
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_amount))
+            .performTextInput("45,50")
+        composeRule.onNodeWithText(context.getString(R.string.expenses_shared)).performClick()
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_add))
+            .performScrollTo()
+            .performClick()
+        composeRule.waitUntil(10_000) { database.listExpenses().size == 1 }
+        val expense = database.listExpenses().single()
+        assertEquals("Jantar", expense.description)
+        assertEquals(4550L, expense.amountCents)
+        assertNull(expense.participantId)
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText("Jantar").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Jantar").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun individualExpenseRequiresAndStoresSelectedParticipant() {
+        database.registerPerson("Ana")
+        composeRule.setContent { RachaContaTheme { ExpensesScreen(database, onBack = {}) } }
+        composeRule.waitUntil(10_000) {
+            composeRule
+                .onAllNodesWithText(context.getString(R.string.expenses_empty))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_description))
+            .performTextInput("Bebida")
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_amount))
+            .performTextInput("10")
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_add))
+            .performScrollTo()
+            .performClick()
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_person_required))
+            .assertIsDisplayed()
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_select_person))
+            .performScrollTo()
+            .performClick()
+        composeRule.onNodeWithText("Ana").performClick()
+        composeRule
+            .onNodeWithText(context.getString(R.string.expenses_add))
+            .performScrollTo()
+            .performClick()
+        composeRule.waitUntil(10_000) { database.listExpenses().size == 1 }
+        val expense = database.listExpenses().single()
+        assertEquals("Ana", expense.participantName)
+        assertEquals(1000L, expense.amountCents)
+    }
+}

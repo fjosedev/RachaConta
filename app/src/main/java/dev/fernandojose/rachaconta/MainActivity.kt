@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dev.fernandojose.rachaconta.data.PersonDatabase
 import dev.fernandojose.rachaconta.ui.expenses.ExpensesScreen
 import dev.fernandojose.rachaconta.ui.main.MainMenuScreen
@@ -26,6 +27,7 @@ private enum class Screen {
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {

@@ -25,6 +25,7 @@
     <string name="people_participants">Pessoas no rateio</string>
     <string name="people_empty">Nenhuma pessoa cadastrada no rateio.</string>
     <string name="people_name_required">Informe o nome da pessoa.</string>
+    <string name="people_name_too_long">O nome pode ter no máximo %1$d caracteres.</string>
     <string name="people_duplicate">Esta pessoa já participa do rateio.</string>
     <string name="people_registered">Pessoa cadastrada no rateio.</string>
     <string name="people_save_error">Não foi possível cadastrar. Tente novamente.</string>
@@ -49,6 +50,8 @@
     <string name="expenses_empty">Nenhuma despesa lançada.</string>
     <string name="expenses_paid_by">Pago por: %1$s</string>
     <string name="expenses_description_required">Informe a descrição da despesa.</string>
+    <string name="expenses_description_too_long">A descrição pode ter no máximo %1$d caracteres.</string>
+    <string name="expenses_amount_input_error">Use apenas números e até duas casas decimais, dentro do limite permitido.</string>
     <string name="expenses_invalid_amount">Informe um valor maior que zero com até duas casas decimais.</string>
     <string name="expenses_person_required">Selecione uma pessoa participante.</string>
     <string name="expenses_saved">Despesa adicionada.</string>

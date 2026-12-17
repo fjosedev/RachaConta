@@ -1,6 +1,7 @@
 package dev.fernandojose.rachaconta.ui.people
 
 import android.database.sqlite.SQLiteException
+import android.text.InputFilter
 import android.util.Log
 import android.widget.AutoCompleteTextView
 import androidx.activity.compose.BackHandler
@@ -56,8 +57,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.widget.doAfterTextChanged
 import dev.fernandojose.rachaconta.R
+import dev.fernandojose.rachaconta.data.MAX_NAME_LENGTH
 import dev.fernandojose.rachaconta.data.PersonDatabase
 import dev.fernandojose.rachaconta.data.RegistrationResult
+import dev.fernandojose.rachaconta.data.characterCount
+import dev.fernandojose.rachaconta.data.isTextEditAllowed
 import dev.fernandojose.rachaconta.ui.theme.RachaContaSpacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -80,6 +84,7 @@ fun PeopleScreen(database: PersonDatabase, onBack: () -> Unit) {
     var formError by rememberSaveable { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     val requiredMessage = stringResource(R.string.people_name_required)
+    val nameTooLong = stringResource(R.string.people_name_too_long, MAX_NAME_LENGTH)
     val duplicateMessage = stringResource(R.string.people_duplicate)
     val saveErrorMessage = stringResource(R.string.people_save_error)
     val successMessage = stringResource(R.string.people_registered)
@@ -147,6 +152,7 @@ fun PeopleScreen(database: PersonDatabase, onBack: () -> Unit) {
                             PersonNameField(
                                 value = name,
                                 enabled = !saving,
+                                onRejected = { formError = nameTooLong },
                                 onValueChange = {
                                     if (name != it) {
                                         name = it
@@ -198,6 +204,8 @@ fun PeopleScreen(database: PersonDatabase, onBack: () -> Unit) {
                                 onClick = {
                                     if (name.isBlank()) {
                                         formError = requiredMessage
+                                    } else if (name.trim().characterCount() > MAX_NAME_LENGTH) {
+                                        formError = nameTooLong
                                     } else {
                                         val submittedName = name
                                         saving = true
@@ -413,9 +421,12 @@ private fun PersonSuggestions(
 private fun PersonNameField(
     value: String,
     enabled: Boolean,
+    onRejected: () -> Unit,
     onValueChange: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val currentValue by rememberUpdatedState(value)
+    val currentOnRejected by rememberUpdatedState(onRejected)
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     val textColor = MaterialTheme.colorScheme.onSurface.toArgb()
     val hintColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
@@ -440,6 +451,28 @@ private fun PersonNameField(
                     setTextColor(textColor)
                     setHintTextColor(hintColor)
                     this.hint = hint
+                    filters =
+                        arrayOf(
+                            InputFilter { source, start, end, dest, dstart, dend ->
+                                val proposed =
+                                    dest.substring(0, dstart) +
+                                        source.subSequence(start, end) +
+                                        dest.substring(dend)
+                                if (
+                                    proposed == currentValue ||
+                                        isTextEditAllowed(
+                                            dest.toString(),
+                                            proposed,
+                                            MAX_NAME_LENGTH,
+                                        )
+                                ) {
+                                    null
+                                } else {
+                                    post { currentOnRejected() }
+                                    dest.subSequence(dstart, dend)
+                                }
+                            }
+                        )
                     setText(value, false)
                     doAfterTextChanged { currentOnValueChange(it?.toString().orEmpty()) }
                 }

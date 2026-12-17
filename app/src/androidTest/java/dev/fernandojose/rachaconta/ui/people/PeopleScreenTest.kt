@@ -1,6 +1,8 @@
 package dev.fernandojose.rachaconta.ui.people
 
 import android.content.Context
+import android.view.View
+import android.widget.EditText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -8,10 +10,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.UiController
+import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.typeText
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.withHint
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,6 +25,7 @@ import dev.fernandojose.rachaconta.R
 import dev.fernandojose.rachaconta.data.PersonDatabase
 import dev.fernandojose.rachaconta.ui.theme.RachaContaTheme
 import java.util.UUID
+import org.hamcrest.Matcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -64,6 +70,64 @@ class PeopleScreenTest {
         }
         composeRule.onNodeWithText("Pedro Lima").assertIsDisplayed()
         assertEquals(listOf("Pedro Lima"), database.searchPeople("ped"))
+    }
+
+    @Test
+    fun longNameIsRejectedWithoutReplacingExistingText() {
+        val valid = "A".repeat(100)
+        onView(withHint(R.string.people_name_hint)).perform(replaceText(valid), closeSoftKeyboard())
+        onView(withHint(R.string.people_name_hint)).check(matches(withText(valid)))
+        onView(withHint(R.string.people_name_hint))
+            .perform(
+                object : ViewAction {
+                    override fun getConstraints(): Matcher<View> =
+                        isAssignableFrom(EditText::class.java)
+
+                    override fun getDescription(): String = "Substituir seleção como em uma colagem"
+
+                    override fun perform(uiController: UiController, view: View) {
+                        val field = view as EditText
+                        field.text.replace(0, field.length(), valid + "A")
+                    }
+                }
+            )
+        onView(withHint(R.string.people_name_hint)).check(matches(withText(valid)))
+        composeRule
+            .onNodeWithText(context.getString(R.string.people_name_too_long, 100))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.people_register)).performClick()
+        composeRule.waitUntil(10_000) { database.listParticipants() == listOf(valid) }
+    }
+
+    @Test
+    fun existingLongNameRemainsAvailableAndCanBeEdited() {
+        val legacyName = "L".repeat(101)
+        database.writableDatabase.execSQL(
+            "INSERT INTO todasAsPessoas (nome, nome_normalizado) VALUES (?, ?)",
+            arrayOf(legacyName, legacyName.lowercase()),
+        )
+        onView(withHint(R.string.people_name_hint)).perform(typeText("LLL"), closeSoftKeyboard())
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodesWithText(legacyName).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(legacyName).performScrollTo().performClick()
+        onView(withHint(R.string.people_name_hint)).check(matches(withText(legacyName)))
+        composeRule
+            .onNodeWithText(context.getString(R.string.people_register))
+            .performScrollTo()
+            .performClick()
+        composeRule
+            .onNodeWithText(context.getString(R.string.people_name_too_long, 100))
+            .performScrollTo()
+            .assertIsDisplayed()
+        onView(withHint(R.string.people_name_hint))
+            .perform(replaceText("L".repeat(100)), closeSoftKeyboard())
+        composeRule
+            .onNodeWithText(context.getString(R.string.people_register))
+            .performScrollTo()
+            .performClick()
+        composeRule.waitUntil(10_000) { database.listParticipants() == listOf("L".repeat(100)) }
+        assertEquals(listOf("L".repeat(100), legacyName), database.searchPeople("lll"))
     }
 
     @Test

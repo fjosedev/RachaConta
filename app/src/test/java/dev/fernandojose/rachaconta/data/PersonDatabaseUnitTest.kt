@@ -163,6 +163,32 @@ class PersonDatabaseUnitTest {
     }
 
     @Test
+    fun textLimitsRejectOverlongNewRecordsButPreserveExistingData() {
+        val valid = "á".repeat(100)
+        assertEquals(RegistrationResult.ADDED, database.registerPerson(valid))
+        database.addExpense(valid, 100, null)
+        assertThrows(IllegalArgumentException::class.java) { database.registerPerson(valid + "a") }
+        assertThrows(IllegalArgumentException::class.java) {
+            database.addExpense(valid + "a", 100, null)
+        }
+        assertEquals(listOf(valid), database.listParticipants())
+        assertEquals(valid, database.listExpenses().single().description)
+        assertEquals(100, "😀".repeat(100).characterCount())
+        assertEquals(true, isTextEditAllowed("a".repeat(101), "a".repeat(100), 100))
+        assertEquals(false, isTextEditAllowed(valid, valid + "a", 100))
+    }
+
+    @Test
+    fun amountInputAllowsIntermediateValuesButRejectsInvalidOrOverflowingText() {
+        listOf("", "0", "10,", "10.5", "92233720368547758,07").forEach {
+            assertEquals("input $it", true, isAmountInputAllowed(it))
+        }
+        listOf("-1", "abc", "1,234", "1.000,00", "92233720368547758,08", "9".repeat(1000)).forEach {
+            assertEquals("input $it", false, isAmountInputAllowed(it))
+        }
+    }
+
+    @Test
     fun moneyParsingUsesExactCentsAndRejectsOverflowAndInvalidAmounts() {
         assertEquals(1000L, parseAmountInCents("10,00"))
         assertEquals(1050L, parseAmountInCents("10.5"))

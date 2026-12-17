@@ -57,9 +57,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.fernandojose.rachaconta.R
 import dev.fernandojose.rachaconta.data.Expense
+import dev.fernandojose.rachaconta.data.MAX_DESCRIPTION_LENGTH
 import dev.fernandojose.rachaconta.data.Participant
 import dev.fernandojose.rachaconta.data.PersonDatabase
+import dev.fernandojose.rachaconta.data.characterCount
 import dev.fernandojose.rachaconta.data.formatAmountInReais
+import dev.fernandojose.rachaconta.data.isAmountInputAllowed
+import dev.fernandojose.rachaconta.data.isTextEditAllowed
 import dev.fernandojose.rachaconta.data.parseAmountInCents
 import dev.fernandojose.rachaconta.ui.theme.RachaContaSpacing
 import kotlinx.coroutines.Dispatchers
@@ -80,6 +84,8 @@ fun ExpensesScreen(
     var shared by rememberSaveable { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<Long?>(null) }
     var formError by rememberSaveable { mutableStateOf<String?>(null) }
+    var descriptionEditError by rememberSaveable { mutableStateOf(false) }
+    var amountEditError by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf(false) }
@@ -87,6 +93,9 @@ fun ExpensesScreen(
     var expenses by remember { mutableStateOf<List<Expense>>(emptyList()) }
     var reload by remember { mutableIntStateOf(0) }
     val descriptionRequired = stringResource(R.string.expenses_description_required)
+    val descriptionTooLong =
+        stringResource(R.string.expenses_description_too_long, MAX_DESCRIPTION_LENGTH)
+    val amountInputError = stringResource(R.string.expenses_amount_input_error)
     val invalidAmount = stringResource(R.string.expenses_invalid_amount)
     val personRequired = stringResource(R.string.expenses_person_required)
     val saveError = stringResource(R.string.expenses_save_error)
@@ -142,9 +151,26 @@ fun ExpensesScreen(
                             OutlinedTextField(
                                 value = description,
                                 onValueChange = {
-                                    description = it
-                                    formError = null
+                                    if (it != description) {
+                                        if (
+                                            isTextEditAllowed(
+                                                description,
+                                                it,
+                                                MAX_DESCRIPTION_LENGTH,
+                                            )
+                                        ) {
+                                            description = it
+                                            descriptionEditError = false
+                                            formError = null
+                                        } else {
+                                            descriptionEditError = true
+                                        }
+                                    }
                                 },
+                                isError = descriptionEditError,
+                                supportingText =
+                                    if (descriptionEditError) ({ Text(descriptionTooLong) })
+                                    else null,
                                 label = { Text(stringResource(R.string.expenses_description)) },
                                 placeholder = {
                                     Text(stringResource(R.string.expenses_description_hint))
@@ -156,9 +182,19 @@ fun ExpensesScreen(
                             OutlinedTextField(
                                 value = amount,
                                 onValueChange = {
-                                    amount = it
-                                    formError = null
+                                    if (it != amount) {
+                                        if (isAmountInputAllowed(it)) {
+                                            amount = it
+                                            amountEditError = false
+                                            formError = null
+                                        } else {
+                                            amountEditError = true
+                                        }
+                                    }
                                 },
+                                isError = amountEditError,
+                                supportingText =
+                                    if (amountEditError) ({ Text(amountInputError) }) else null,
                                 label = { Text(stringResource(R.string.expenses_amount)) },
                                 placeholder = {
                                     Text(stringResource(R.string.expenses_amount_hint))
@@ -243,6 +279,8 @@ fun ExpensesScreen(
                                     val participantId = if (shared) null else selectedId
                                     when {
                                         description.isBlank() -> formError = descriptionRequired
+                                        description.trim().characterCount() >
+                                            MAX_DESCRIPTION_LENGTH -> formError = descriptionTooLong
                                         cents == null -> formError = invalidAmount
                                         !shared &&
                                             (loading ||
@@ -264,6 +302,8 @@ fun ExpensesScreen(
                                                     }
                                                     description = ""
                                                     amount = ""
+                                                    descriptionEditError = false
+                                                    amountEditError = false
                                                     reload++
                                                     scope.launch {
                                                         snackbar.showSnackbar(savedMessage)

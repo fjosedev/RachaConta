@@ -5,6 +5,14 @@ import java.text.NumberFormat
 import java.util.Locale
 
 private val amountPattern = Regex("[0-9]+([,.][0-9]{1,2})?")
+private val amountInputPattern = Regex("(?:[0-9]+(?:[,.][0-9]{0,2})?)?")
+
+fun isAmountInputAllowed(input: String): Boolean {
+    if (input.length > 20 || !amountInputPattern.matches(input)) return false
+    if (input.isEmpty()) return true
+    val number = input.replace(',', '.').trimEnd('.')
+    return BigDecimal(number).movePointRight(2) <= BigDecimal.valueOf(Long.MAX_VALUE)
+}
 
 fun parseAmountInCents(input: String): Long? {
     val value = input.trim()

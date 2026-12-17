@@ -2,6 +2,7 @@ package dev.fernandojose.rachaconta.ui.expenses
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -117,6 +118,38 @@ class ExpensesScreenTest {
             .performClick()
         composeRule.waitUntil(10_000) { database.listExpenses().size == 1 }
         assertEquals(1L, database.listExpenses().single().amountCents)
+    }
+
+    @Test
+    fun invalidEditsAreBlockedWithFeedback() {
+        composeRule.setContent { RachaContaTheme { ExpensesScreen(database, onBack = {}) } }
+        val description =
+            composeRule.onNodeWithText(context.getString(R.string.expenses_description))
+        val amount = composeRule.onNodeWithText(context.getString(R.string.expenses_amount))
+        description.performTextReplacement("a".repeat(100))
+        description.performTextReplacement("a".repeat(101))
+        description.assertTextContains("a".repeat(100))
+        composeRule
+            .onNodeWithText(
+                context.getString(R.string.expenses_description_too_long, 100),
+                useUnmergedTree = true,
+            )
+            .performScrollTo()
+            .assertIsDisplayed()
+        amount.performTextReplacement("10,00")
+        for (invalid in listOf("10,000", "abc", "92233720368547758,08")) {
+            amount.performTextReplacement(invalid)
+            amount.assertTextContains("10,00")
+            composeRule
+                .onNodeWithText(
+                    context.getString(R.string.expenses_amount_input_error),
+                    useUnmergedTree = true,
+                )
+                .performScrollTo()
+                .assertIsDisplayed()
+        }
+        amount.performTextReplacement("10,01")
+        amount.assertTextContains("10,01")
     }
 
     @Test

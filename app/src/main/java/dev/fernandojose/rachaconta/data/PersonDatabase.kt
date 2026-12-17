@@ -56,6 +56,7 @@ class PersonDatabase(context: Context, databaseName: String = DATABASE_NAME) :
     fun registerPerson(rawName: String): RegistrationResult {
         val name = Normalizer.normalize(rawName.trim(), Normalizer.Form.NFC)
         require(name.isNotEmpty()) { "O nome não pode estar vazio" }
+        require(name.characterCount() <= MAX_NAME_LENGTH) { "O nome excede o limite de caracteres" }
         val key = normalizedName(name)
         val db = writableDatabase
         db.beginTransaction()
@@ -139,6 +140,9 @@ class PersonDatabase(context: Context, databaseName: String = DATABASE_NAME) :
     fun addExpense(description: String, amountCents: Long, participantId: Long?): Long {
         val cleanDescription = description.trim()
         require(cleanDescription.isNotEmpty()) { "A descrição não pode estar vazia" }
+        require(cleanDescription.characterCount() <= MAX_DESCRIPTION_LENGTH) {
+            "A descrição excede o limite de caracteres"
+        }
         require(amountCents > 0) { "O valor deve ser positivo" }
         val values =
             ContentValues().apply {

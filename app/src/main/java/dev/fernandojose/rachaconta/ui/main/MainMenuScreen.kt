@@ -1,5 +1,7 @@
 package dev.fernandojose.rachaconta.ui.main
 
+import android.database.sqlite.SQLiteException
+import android.util.Log
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -19,23 +21,87 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.fernandojose.rachaconta.R
+import dev.fernandojose.rachaconta.data.PersonDatabase
+import dev.fernandojose.rachaconta.data.formatAmountInReais
 import dev.fernandojose.rachaconta.ui.theme.RachaContaSpacing
 import dev.fernandojose.rachaconta.ui.theme.RachaContaTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private data class MealSummaryData(
+    val totalCents: Long,
+    val peopleCount: Int,
+    val expenseCount: Int,
+)
+
+private sealed interface MealSummaryState {
+    data object Loading : MealSummaryState
+
+    data class Ready(val data: MealSummaryData) : MealSummaryState
+
+    data class Error(val message: Int) : MealSummaryState
+}
 
 @Composable
-fun MainMenuScreen(onRegisterPeople: () -> Unit, onAddExpense: () -> Unit, onSplit: () -> Unit) {
+fun MainMenuScreen(
+    database: PersonDatabase,
+    onRegisterPeople: () -> Unit,
+    onAddExpense: () -> Unit,
+    onSplit: () -> Unit,
+) {
+    var summary by remember(database) { mutableStateOf<MealSummaryState>(MealSummaryState.Loading) }
+    var reload by remember { mutableIntStateOf(0) }
+    LaunchedEffect(database, reload) {
+        summary = MealSummaryState.Loading
+        try {
+            summary =
+                withContext(Dispatchers.IO) {
+                    val (participants, expenses) = database.loadSplitData()
+                    val total =
+                        expenses.fold(0L) { sum, expense ->
+                            Math.addExact(sum, expense.amountCents)
+                        }
+                    MealSummaryState.Ready(MealSummaryData(total, participants.size, expenses.size))
+                }
+        } catch (error: SQLiteException) {
+            Log.e(TAG, "Erro ao carregar resumo da mesa", error)
+            summary = MealSummaryState.Error(R.string.main_menu_summary_error)
+        } catch (error: ArithmeticException) {
+            Log.e(TAG, "Total da mesa ultrapassou o limite", error)
+            summary = MealSummaryState.Error(R.string.main_menu_summary_overflow)
+        }
+    }
+    MainMenuContent(summary, onRetry = { reload++ }, onRegisterPeople, onAddExpense, onSplit)
+}
+
+@Composable
+private fun MainMenuContent(
+    summary: MealSummaryState,
+    onRetry: () -> Unit,
+    onRegisterPeople: () -> Unit,
+    onAddExpense: () -> Unit,
+    onSplit: () -> Unit,
+) {
     Scaffold(topBar = { MainMenuHeader() }) { innerPadding ->
         Box(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
@@ -52,7 +118,7 @@ fun MainMenuScreen(onRegisterPeople: () -> Unit, onAddExpense: () -> Unit, onSpl
                         ),
                 verticalArrangement = Arrangement.spacedBy(RachaContaSpacing.section),
             ) {
-                MealSummary()
+                MealSummary(summary, onRetry)
                 Column(verticalArrangement = Arrangement.spacedBy(RachaContaSpacing.item)) {
                     Text(
                         text = stringResource(R.string.main_menu_title),
@@ -142,7 +208,8 @@ private fun MainMenuHeader() {
 }
 
 @Composable
-private fun MealSummary() {
+private fun MealSummary(state: MealSummaryState, onRetry: () -> Unit) {
+    val summary = (state as? MealSummaryState.Ready)?.data
     Surface(
         shape = RoundedCornerShape(8.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -162,11 +229,13 @@ private fun MealSummary() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = stringResource(R.string.main_menu_no_data),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
+                if (state is MealSummaryState.Loading) {
+                    Text(
+                        text = stringResource(R.string.main_menu_summary_loading),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -174,22 +243,47 @@ private fun MealSummary() {
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Text(
-                    text = stringResource(R.string.main_menu_amount_unavailable),
+                    text =
+                        summary?.let { formatAmountInReais(it.totalCents) }
+                            ?: stringResource(R.string.main_menu_amount_unavailable),
+                    modifier = Modifier.weight(1f).padding(end = RachaContaSpacing.small),
                     style = MaterialTheme.typography.displayLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = stringResource(R.string.main_menu_people_unavailable),
+                        text =
+                            summary?.let {
+                                pluralStringResource(
+                                    R.plurals.main_menu_people_count,
+                                    it.peopleCount,
+                                    it.peopleCount,
+                                )
+                            } ?: stringResource(R.string.main_menu_people_unavailable),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = stringResource(R.string.main_menu_expenses_unavailable),
+                        text =
+                            summary?.let {
+                                pluralStringResource(
+                                    R.plurals.main_menu_expenses_count,
+                                    it.expenseCount,
+                                    it.expenseCount,
+                                )
+                            } ?: stringResource(R.string.main_menu_expenses_unavailable),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+            if (state is MealSummaryState.Error) {
+                Text(
+                    text = stringResource(state.message),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.people_retry)) }
             }
         }
     }
@@ -257,13 +351,29 @@ private fun MenuOption(
 @Preview(showBackground = true, widthDp = 390, heightDp = 884)
 @Composable
 private fun MainMenuPreview() {
-    RachaContaTheme { MainMenuScreen(onRegisterPeople = {}, onAddExpense = {}, onSplit = {}) }
+    RachaContaTheme {
+        MainMenuContent(
+            summary = MealSummaryState.Ready(MealSummaryData(7000, 3, 2)),
+            onRetry = {},
+            onRegisterPeople = {},
+            onAddExpense = {},
+            onSplit = {},
+        )
+    }
 }
+
+private const val TAG = "MainMenuScreen"
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 884)
 @Composable
 private fun MainMenuDarkPreview() {
     RachaContaTheme(darkTheme = true) {
-        MainMenuScreen(onRegisterPeople = {}, onAddExpense = {}, onSplit = {})
+        MainMenuContent(
+            summary = MealSummaryState.Ready(MealSummaryData(7000, 3, 2)),
+            onRetry = {},
+            onRegisterPeople = {},
+            onAddExpense = {},
+            onSplit = {},
+        )
     }
 }

@@ -43,6 +43,7 @@ internal fun RachaContaApp(database: PersonDatabase) {
         when (screen) {
             Screen.MENU ->
                 MainMenuScreen(
+                    database = database,
                     onRegisterPeople = { screen = Screen.PEOPLE },
                     onAddExpense = {
                         expensesReturnScreen = Screen.MENU

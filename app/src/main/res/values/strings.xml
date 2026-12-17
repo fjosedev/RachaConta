@@ -2,7 +2,9 @@
     <string name="app_name">RachaConta</string>
     <string name="main_menu_current_table">Mesa atual</string>
     <string name="main_menu_total">Total acumulado da refeição</string>
-    <string name="main_menu_no_data">Dados indisponíveis</string>
+    <string name="main_menu_summary_loading">Carregando…</string>
+    <string name="main_menu_summary_error">Não foi possível carregar o resumo da mesa.</string>
+    <string name="main_menu_summary_overflow">O total da mesa ultrapassa o limite permitido.</string>
     <string name="main_menu_amount_unavailable">R$ —</string>
     <string name="main_menu_people_unavailable">— pessoas</string>
     <string name="main_menu_expenses_unavailable">— despesas</string>
@@ -70,6 +72,14 @@
     <string name="split_share_breakdown">Rateio %1$s + individual %2$s</string>
     <string name="split_add_expense">Lançar nova despesa</string>
     <string name="split_rounding">Os centavos restantes da divisão compartilhada são distribuídos em ordem alfabética.</string>
+    <plurals name="main_menu_people_count">
+        <item quantity="one">%d pessoa</item>
+        <item quantity="other">%d pessoas</item>
+    </plurals>
+    <plurals name="main_menu_expenses_count">
+        <item quantity="one">%d despesa</item>
+        <item quantity="other">%d despesas</item>
+    </plurals>
     <plurals name="expenses_count">
         <item quantity="one">%d registro</item>
         <item quantity="other">%d registros</item>
